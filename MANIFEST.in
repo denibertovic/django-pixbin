@@ -1,0 +1,6 @@
+include README.md
+include LICENSE
+recursive-include django_pixbin/templates *
+recursive-include django_pixbin/static *
+recursive-exclude * __pycache__
+recursive-exclude * *.py[co]
