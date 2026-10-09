@@ -543,8 +543,7 @@ PIXBIN_BASE_URL = 'https://pixbin.net'  # Defaults to https://pixbin.net
 
 - Django >= 3.2
 - Python >= 3.8
-- `pixbin-client` (Python SDK)
-- Pillow (for image processing)
+- `pixbin[full]` (Python SDK, pulls in Pillow so uploads include image dimensions)
 
 ## License
 
