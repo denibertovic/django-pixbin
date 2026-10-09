@@ -74,9 +74,6 @@ class Product(models.Model):
     alt="{{ product.name }}"
 >
 
-<!-- Complete img tag -->
-{% pixbin_image product.image 'resize:800x600:fit' alt=product.name css_class='img-fluid' loading='lazy' %}
-
 <!-- Template filter -->
 <img src="{{ product.image|pixbin_url:'resize:300x300:fit' }}" alt="{{ product.name }}">
 ```
@@ -151,22 +148,6 @@ https://pixbin.net/api/v1/image/sig/resize:600x600:fit/id 800w,
 https://pixbin.net/api/v1/image/sig/resize:1200x1200:fit/id 1600w
 ```
 
-### `pixbin_image`
-
-Generate a complete `<img>` tag with transformation.
-
-```django
-{% pixbin_image product.image 'resize:800x600:fit' alt=product.name css_class='img-fluid' loading='lazy' %}
-```
-
-**Parameters:**
-
-- `image_id`: Pixbin image UUID
-- `params`: Transformation parameters
-- `alt`: Alt text (default: '')
-- `css_class`: CSS class(es) (default: '')
-- `**kwargs`: Additional HTML attributes (e.g., `loading='lazy'`, `width='800'`)
-
 ### `pixbin_url` (Filter)
 
 Template filter for generating Pixbin URLs.
@@ -236,13 +217,10 @@ class Product(models.Model):
 The field automatically adds helper methods to your model:
 
 ```python
-# Get transformation URL
-product.get_image_transform_url('resize:300x300:fit')
-# → 'https://pixbin.net/api/v1/image/sig/resize:300x300:fit/uuid'
-
 # Get image URL (original or transformed)
 product.get_image_url()  # Original
-product.get_image_url('resize:300x300:fit')  # Transformed
+product.get_image_url('resize:300x300:fit')
+# → 'https://pixbin.net/api/v1/image/sig/resize:300x300:fit/uuid'
 
 # Get path only (no host)
 product.get_image_url(include_host=False)
@@ -253,7 +231,7 @@ product.get_image_url(include_host=False)
 
 ### `PixbinImageField`
 
-Form field for Pixbin image IDs.
+Form field for Pixbin image IDs. Uses `PixbinImageWidget` by default.
 
 ```python
 from django_pixbin.forms import PixbinImageField
@@ -261,14 +239,16 @@ from django_pixbin.forms import PixbinImageField
 class ProductForm(forms.Form):
     image = PixbinImageField(
         required=False,
-        verify_exists=False,  # Optional: verify image exists
+        verify_exists=True,  # Optional: calls the API to check the image exists
         help_text="Enter Pixbin image ID"
     )
 ```
 
 ### `PixbinImageWidget`
 
-Widget with image preview.
+Text input with a live thumbnail preview. ModelForms and the admin get it
+automatically for the model `PixbinImageField`. The preview calls the
+`check_image_exists` view, so include `django_pixbin.urls` (see below).
 
 ```python
 from django_pixbin.forms import PixbinImageWidget
@@ -278,23 +258,46 @@ class ProductForm(forms.ModelForm):
         model = Product
         fields = ['name', 'image']
         widgets = {
-            'image': PixbinImageWidget(thumbnail_size='300x300')
+            'image': PixbinImageWidget(thumbnail_size='200x200')  # default 300x300
         }
 ```
 
-### `PixbinMultipleImageField`
+### `PixbinImageUploadWidget`
 
-Form field for multiple image IDs.
+Drag-and-drop upload straight from the browser to Pixbin storage. The widget
+asks your Django backend for a presigned URL, uploads the file, then stores the
+resulting image UUID in a hidden input. The API token never reaches the browser.
 
 ```python
-from django_pixbin.forms import PixbinMultipleImageField
+from django_pixbin.forms import PixbinImageField, PixbinImageUploadWidget
 
-class GalleryForm(forms.Form):
-    images = PixbinMultipleImageField(
-        max_images=10,
-        required=False
+class ProductForm(forms.Form):
+    image = PixbinImageField(
+        verify_exists=True,
+        widget=PixbinImageUploadWidget(),
     )
 ```
+
+Render `{{ form.media }}` in the page head to load the widget's JS and CSS.
+
+### URLs
+
+The upload widget and the preview widget need these views. All three require a
+logged-in user.
+
+```python
+# urls.py
+from django.urls import path, include
+
+urlpatterns = [
+    ...
+    path('pixbin/', include('django_pixbin.urls')),
+]
+```
+
+- `presigned-url/`: starts an upload and returns the presigned S3 POST
+- `complete-upload/`: finalizes the upload and returns a preview URL
+- `image/<uuid>/exists/`: checks an image and returns a thumbnail URL
 
 ## Management Commands
 
@@ -512,9 +515,6 @@ def upload_product(request):
         class="product-image"
         loading="lazy"
     >
-
-    <!-- Or use the complete tag helper -->
-    {% pixbin_image product.image 'resize:800x600:fit' alt=product.name css_class='product-image' loading='lazy' %}
 
     <p>{{ product.description }}</p>
 </div>

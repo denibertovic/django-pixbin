@@ -255,6 +255,21 @@
     // Watch for dynamically added images
     const observer = new MutationObserver((mutations) => {
       mutations.forEach((mutation) => {
+        if (
+          mutation.type === "attributes" &&
+          mutation.target.tagName === "IMG"
+        ) {
+          // src changed on an existing img — re-initialize if it's a pixbin URL
+          const img = mutation.target;
+          if (
+            img.src &&
+            CONFIG.urlPattern.test(img.src) &&
+            !img.dataset.pixbinInit
+          ) {
+            initImage(img);
+          }
+          return;
+        }
         mutation.addedNodes.forEach((node) => {
           if (node.nodeType === Node.ELEMENT_NODE) {
             if (node.tagName === "IMG") {
@@ -270,6 +285,8 @@
     observer.observe(document.body, {
       childList: true,
       subtree: true,
+      attributes: true,
+      attributeFilter: ["src"],
     });
 
     log("Initialization complete");

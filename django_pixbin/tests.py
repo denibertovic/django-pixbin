@@ -2,21 +2,25 @@
 Tests for django_pixbin SDK.
 """
 
-import uuid
-from unittest.mock import Mock, patch
-from django.test import TestCase, override_settings
-from django.conf import settings
-from django.core.exceptions import ImproperlyConfigured, ValidationError
-from django.template import Context, Template
-from django.db import models
-from django.core.management import call_command
-from io import StringIO
-import tempfile
 import os
+import tempfile
+import uuid
+from io import StringIO
+from unittest.mock import Mock, patch
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.management import call_command
+from django.db import models
+from django.template import Context, Template
+from django.test import TestCase, override_settings
+from django.urls import reverse
 
 from .client import get_pixbin_client
 from .fields import PixbinImageField
-from .forms import PixbinImageField as PixbinFormField, PixbinMultipleImageField
+from .forms import PixbinImageField as PixbinFormField
+from .forms import PixbinImageWidget
 
 
 # Sample model for field testing
@@ -140,24 +144,6 @@ class TemplateTagTests(TestCase):
         self.assertIn(",", output)  # Should be comma-separated
 
     @patch("django_pixbin.templatetags.pixbin.get_pixbin_client")
-    def test_pixbin_image_tag(self, mock_get_client):
-        """Test pixbin_image template tag."""
-        mock_get_client.return_value = self.mock_client
-        self.mock_client.transform_url.return_value = "https://test.pixbin.net/image"
-
-        template = Template(
-            "{% load pixbin %}{% pixbin_image image_id 'resize:300x300:fit' alt='Test' css_class='img-fluid' loading='lazy' %}"
-        )
-        context = Context({"image_id": self.image_id})
-        output = template.render(context)
-
-        self.assertIn("<img", output)
-        self.assertIn('src="https://test.pixbin.net/image"', output)
-        self.assertIn('alt="Test"', output)
-        self.assertIn('class="img-fluid"', output)
-        self.assertIn('loading="lazy"', output)
-
-    @patch("django_pixbin.templatetags.pixbin.get_pixbin_client")
     def test_pixbin_url_filter(self, mock_get_client):
         """Test pixbin_url template filter."""
         mock_get_client.return_value = self.mock_client
@@ -220,7 +206,7 @@ class ModelFieldTests(TestCase):
     def test_field_path_for_migrations(self):
         """Test that field uses correct path in migrations."""
         field = PixbinImageField()
-        name, path, args, kwargs = field.deconstruct()
+        _, path, _, _ = field.deconstruct()
 
         self.assertEqual(path, "django_pixbin.fields.PixbinImageField")
 
@@ -230,9 +216,15 @@ class ModelFieldTests(TestCase):
         # Create test model instance
         product = SampleProduct(name="Test Product", image=uuid.uuid4())
 
-        # Check that helper methods were added
-        self.assertTrue(hasattr(product, "get_image_transform_url"))
         self.assertTrue(hasattr(product, "get_image_url"))
+        self.assertFalse(hasattr(product, "get_image_transform_url"))
+
+    def test_formfield_defaults_to_preview_widget(self):
+        """Model field produces the form field with the preview widget."""
+        formfield = SampleProduct._meta.get_field("image").formfield()
+
+        self.assertIsInstance(formfield, PixbinFormField)
+        self.assertIsInstance(formfield.widget, PixbinImageWidget)
 
 
 class FormFieldTests(TestCase):
@@ -253,24 +245,52 @@ class FormFieldTests(TestCase):
         with self.assertRaises(ValidationError):
             field.clean("not-a-uuid")
 
-    def test_multiple_image_field_accepts_comma_separated(self):
-        """Test that multiple image field accepts comma-separated UUIDs."""
-        field = PixbinMultipleImageField()
-        uuids = [str(uuid.uuid4()) for _ in range(3)]
-        value = ",".join(uuids)
+    def test_preview_widget_renders_check_endpoint(self):
+        """Widget exposes the exists endpoint for its JS preview."""
+        html = PixbinFormField().widget.render("image", None)
 
-        cleaned = field.to_python(value)
-        self.assertEqual(len(cleaned), 3)
+        self.assertIn('data-check-endpoint="/pixbin/image/__IMAGE_ID__/exists/"', html)
 
-    def test_multiple_image_field_validates_max_images(self):
-        """Test that multiple image field enforces max_images."""
-        field = PixbinMultipleImageField(max_images=2)
-        uuids = [str(uuid.uuid4()) for _ in range(3)]
 
-        with self.assertRaises(ValidationError) as cm:
-            field.validate(uuids)
+class ViewTests(TestCase):
+    """Tests for the upload and preview endpoints."""
 
-        self.assertIn("Too many images", str(cm.exception))
+    def setUp(self):
+        self.image_id = uuid.uuid4()
+        self.url = reverse("django_pixbin:check_image_exists", args=[self.image_id])
+
+    def test_check_image_exists_requires_login(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 302)
+
+    def test_presigned_url_requires_login(self):
+        response = self.client.post(
+            reverse("django_pixbin:presigned_url"),
+            content_type="application/json",
+            data="{}",
+        )
+
+        self.assertEqual(response.status_code, 302)
+
+    @patch("django_pixbin.views.get_pixbin_client")
+    def test_check_image_exists_returns_preview(self, mock_get_client):
+        client = Mock()
+        client.get_status.return_value = {"processing_status": "completed"}
+        client.transform_url.return_value = "https://test.pixbin.net/preview"
+        mock_get_client.return_value = client
+        user = get_user_model().objects.create_user("u", password="pw")
+        self.client.force_login(user)
+
+        response = self.client.get(self.url, {"thumbnail_size": "200x200"})
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["exists"])
+        self.assertEqual(data["preview_url"], "https://test.pixbin.net/preview")
+        client.transform_url.assert_called_once_with(
+            str(self.image_id), "resize:200x200:fit"
+        )
 
 
 @override_settings(

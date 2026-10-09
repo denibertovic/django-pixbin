@@ -21,6 +21,7 @@ Usage:
 
 from django import template
 from django.utils.safestring import mark_safe
+
 from ..client import get_pixbin_client
 
 register = template.Library()
@@ -129,49 +130,6 @@ def pixbin_srcset(image_id, sizes):
     return mark_safe(", ".join(srcset_items))
 
 
-@register.simple_tag
-def pixbin_image(image_id, params, alt="", css_class="", **kwargs):
-    """
-    Generate complete <img> tag with transformation.
-
-    Args:
-        image_id: Pixbin image UUID
-        params: Transformation parameters
-        alt: Alt text (default: '')
-        css_class: CSS class(es) (default: '')
-        **kwargs: Additional HTML attributes (e.g., loading='lazy')
-
-    Returns:
-        Complete <img> tag
-
-    Example:
-        {% pixbin_image product.image 'resize:800x600:fit' alt=product.name css_class='img-fluid' loading='lazy' %}
-    """
-    if not image_id:
-        return ""
-
-    client = get_pixbin_client()
-    url = client.transform_url(str(image_id), params)
-
-    attrs = []
-    attrs.append(f'src="{url}"')
-
-    if alt:
-        attrs.append(f'alt="{alt}"')
-    else:
-        attrs.append('alt=""')
-
-    if css_class:
-        attrs.append(f'class="{css_class}"')
-
-    for key, value in kwargs.items():
-        # Convert snake_case to kebab-case
-        attr_name = key.replace("_", "-")
-        attrs.append(f'{attr_name}="{value}"')
-
-    return mark_safe(f"<img {' '.join(attrs)}>")
-
-
 @register.filter
 def pixbin_url(image_id, params=""):
     """
@@ -236,6 +194,7 @@ def pixbin_js(debug=False, poll_interval=2000, max_retries=30):
         pixbin:timeout - Fired when max retries exceeded
     """
     import json
+
     from django.templatetags.static import static
 
     config = {

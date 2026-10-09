@@ -1,0 +1,67 @@
+<input type="{{ widget.type }}"
+       name="{{ widget.name }}"
+       {% if widget.value != None %}value="{{ widget.value }}"{% endif %}
+       {% for name, value in widget.attrs.items %} {% if value is not False %}{{ name }}{% if value is not True %}="{{ value }}"{% endif %}
+       {% endif %}
+       {% endfor %}
+       data-pixbin-preview-widget
+       data-thumbnail-size="{{ widget.thumbnail_size }}"
+       {% if widget.check_endpoint %}data-check-endpoint="{{ widget.check_endpoint }}"{% endif %}>
+<div class="pixbin-image-preview"
+     style="margin-top: 10px;
+            {% if not widget.preview_url %}display: none;{% endif %}">
+    <img src="{% if widget.preview_url %}{{ widget.preview_url }}{% endif %}"
+         alt="Current image"
+         class="pixbin-image-preview-img"
+         style="max-width: 300px;
+                border: 1px solid #ddd;
+                border-radius: 4px">
+    <p style="margin-top: 5px; color: #666; font-size: 12px;">
+        Image ID: <span class="pixbin-image-preview-id">{{ widget.value }}</span>
+    </p>
+</div>
+<script>
+(function() {
+    var input = document.querySelector('[name="{{ widget.name }}"][data-pixbin-preview-widget]');
+    if (!input) return;
+
+    var container = input.nextElementSibling;
+    var img = container.querySelector('.pixbin-image-preview-img');
+    var idSpan = container.querySelector('.pixbin-image-preview-id');
+    var checkEndpoint = input.dataset.checkEndpoint;
+    var thumbnailSize = input.dataset.thumbnailSize;
+    var debounceTimer;
+
+    if (!checkEndpoint) return;
+
+    var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    input.addEventListener('input', function() {
+        clearTimeout(debounceTimer);
+        var val = input.value.trim();
+
+        if (!UUID_RE.test(val)) {
+            container.style.display = 'none';
+            return;
+        }
+
+        debounceTimer = setTimeout(function() {
+            var url = checkEndpoint.replace('__IMAGE_ID__', val) + '?thumbnail_size=' + thumbnailSize;
+            fetch(url)
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    if (data.exists && data.preview_url) {
+                        img.src = data.preview_url;
+                        idSpan.textContent = val;
+                        container.style.display = '';
+                    } else {
+                        container.style.display = 'none';
+                    }
+                })
+                .catch(function() {
+                    container.style.display = 'none';
+                });
+        }, 500);
+    });
+})();
+</script>

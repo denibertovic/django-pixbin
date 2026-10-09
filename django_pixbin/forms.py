@@ -4,26 +4,25 @@ Django form fields and widgets for Pixbin images.
 Provides form integration for uploading and managing Pixbin images.
 """
 
+from typing import ClassVar
+
+import requests
 from django import forms
-from django.core.exceptions import ValidationError
-from django.utils.safestring import mark_safe
-import uuid
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.urls import NoReverseMatch, reverse
+from pixbin import PixbinError
 
 
 class PixbinImageWidget(forms.TextInput):
     """
-    Widget for Pixbin image field with preview.
+    Text input for a Pixbin image ID with a live thumbnail preview.
 
-    Shows current image thumbnail and provides upload interface.
+    This is the default widget for the model PixbinImageField, so ModelForms
+    and the admin show the current image without extra configuration.
 
     Example:
-        class ProductForm(forms.ModelForm):
-            class Meta:
-                model = Product
-                fields = ['name', 'image']
-                widgets = {
-                    'image': PixbinImageWidget()
-                }
+        class ProductForm(forms.Form):
+            image = PixbinImageField(widget=PixbinImageWidget(thumbnail_size="200x200"))
     """
 
     template_name = "django_pixbin/widgets/pixbin_image.html"
@@ -39,36 +38,37 @@ class PixbinImageWidget(forms.TextInput):
         self.thumbnail_size = thumbnail_size
         super().__init__(attrs)
 
-    def render(self, name, value, attrs=None, renderer=None):
-        """Render the widget with preview."""
+    def get_context(self, name, value, attrs):
+        """Add Pixbin preview URL and check endpoint to context."""
+        from django.urls import reverse
+
         from .client import get_pixbin_client
 
-        html = super().render(name, value, attrs, renderer)
+        context = super().get_context(name, value, attrs)
 
-        # Add preview if value exists
+        context["widget"]["thumbnail_size"] = self.thumbnail_size
+        context["widget"]["preview_url"] = None
+
+        # Build the check endpoint URL pattern for JS (replace the UUID placeholder)
+        try:
+            placeholder = "00000000-0000-0000-0000-000000000000"
+            check_url = reverse("django_pixbin:check_image_exists", args=[placeholder])
+            context["widget"]["check_endpoint"] = check_url.replace(
+                placeholder, "__IMAGE_ID__"
+            )
+        except NoReverseMatch:
+            context["widget"]["check_endpoint"] = None
+
         if value:
             try:
                 client = get_pixbin_client()
-                preview_url = client.transform_url(
-                    str(value), f"resize:{self.thumbnail_size}:fit"
-                )
+            except ImproperlyConfigured:
+                return context
+            context["widget"]["preview_url"] = client.transform_url(
+                str(value), f"resize:{self.thumbnail_size}:fit"
+            )
 
-                preview_html = f'''
-                <div class="pixbin-preview" style="margin-top: 10px;">
-                    <img src="{preview_url}"
-                         alt="Current image"
-                         style="max-width: 300px; border: 1px solid #ddd; border-radius: 4px;">
-                    <p style="margin-top: 5px; color: #666; font-size: 12px;">
-                        Image ID: {value}
-                    </p>
-                </div>
-                '''
-                html += preview_html
-            except Exception:
-                # If preview fails, just show the input
-                pass
-
-        return mark_safe(html)
+        return context
 
 
 class PixbinImageField(forms.UUIDField):
@@ -83,9 +83,12 @@ class PixbinImageField(forms.UUIDField):
             name = forms.CharField(max_length=200)
             image = PixbinImageField(
                 required=False,
-                help_text="Upload an image to Pixbin and enter its ID"
+                verify_exists=True,
+                widget=PixbinImageUploadWidget(),
             )
     """
+
+    widget = PixbinImageWidget
 
     def __init__(self, *args, verify_exists=False, **kwargs):
         """
@@ -103,23 +106,47 @@ class PixbinImageField(forms.UUIDField):
         value = super().clean(value)
 
         if value and self.verify_exists:
-            # TODO: Add API call to verify image exists
-            # This would require an API endpoint to check image status
-            pass
+            from .client import get_pixbin_client
+
+            client = get_pixbin_client()
+            try:
+                client.get_status(str(value))
+            except PixbinError as e:
+                if "404" in str(e):
+                    raise ValidationError(
+                        f"Image with ID {value} does not exist in Pixbin.",
+                        code="image_not_found",
+                    ) from e
+                raise ValidationError(
+                    f"Unable to verify image existence: {e}",
+                    code="verification_error",
+                ) from e
+            except requests.RequestException as e:
+                raise ValidationError(
+                    f"Unable to verify image existence: {e}",
+                    code="verification_error",
+                ) from e
 
         return value
 
 
 class PixbinImageUploadWidget(forms.FileInput):
     """
-    Widget that handles file upload directly to Pixbin via API.
+    Widget that handles file upload directly to Pixbin via presigned URLs.
 
-    Uses JavaScript to upload file to Pixbin and populate hidden UUID field.
-    Requires PIXBIN_API_TOKEN in settings.
+    Uses JavaScript to:
+    1. Request a presigned URL from the Django backend
+    2. Upload the file directly to Pixbin using the presigned URL
+    3. Populate a hidden field with the resulting image UUID
+
+    The API token is never exposed to the frontend.
+
+    The widget posts the image UUID in a hidden input, so pair it with
+    PixbinImageField (or a CharField), not with forms.FileField.
 
     Example:
         class ProductForm(forms.Form):
-            image = forms.FileField(
+            image = PixbinImageField(
                 widget=PixbinImageUploadWidget(),
                 required=False
             )
@@ -129,88 +156,34 @@ class PixbinImageUploadWidget(forms.FileInput):
 
     class Media:
         js = ("django_pixbin/js/upload.js",)
-        css = {"all": ("django_pixbin/css/upload.css",)}
+        css: ClassVar[dict] = {"all": ("django_pixbin/css/upload.css",)}
 
-    def __init__(self, attrs=None, api_token_setting="PIXBIN_API_TOKEN"):
+    def __init__(self, attrs=None, presigned_url_name="django_pixbin:presigned_url"):
         """
         Initialize upload widget.
 
         Args:
             attrs: HTML attributes
-            api_token_setting: Name of setting containing API token
+            presigned_url_name: URL name for the presigned URL endpoint
         """
-        self.api_token_setting = api_token_setting
+        self.presigned_url_name = presigned_url_name
         super().__init__(attrs)
 
     def get_context(self, name, value, attrs):
-        """Add Pixbin API configuration to context."""
-        from django.conf import settings
-        from .client import get_pixbin_client
-
+        """Add presigned URL endpoint to context."""
         context = super().get_context(name, value, attrs)
 
         try:
-            client = get_pixbin_client()
-            context["widget"]["pixbin_api_url"] = f"{client.base_url}/api/v1"
-            context["widget"]["pixbin_api_token"] = settings.PIXBIN_API_TOKEN
-        except Exception:
-            # If client setup fails, widget will show error
-            context["widget"]["pixbin_api_url"] = None
-            context["widget"]["pixbin_api_token"] = None
+            context["widget"]["presigned_url_endpoint"] = reverse(
+                self.presigned_url_name
+            )
+            context["widget"]["complete_upload_endpoint"] = reverse(
+                "django_pixbin:complete_upload"
+            )
+            context["widget"]["error"] = None
+        except NoReverseMatch as e:
+            context["widget"]["presigned_url_endpoint"] = None
+            context["widget"]["complete_upload_endpoint"] = None
+            context["widget"]["error"] = str(e)
 
         return context
-
-
-class PixbinMultipleImageField(forms.Field):
-    """
-    Form field for multiple Pixbin image IDs.
-
-    Accepts comma-separated UUIDs or list of UUIDs.
-
-    Example:
-        class GalleryForm(forms.Form):
-            images = PixbinMultipleImageField(
-                required=False,
-                help_text="Enter image IDs separated by commas"
-            )
-    """
-
-    def __init__(self, *args, max_images=None, **kwargs):
-        """
-        Initialize field.
-
-        Args:
-            max_images: Maximum number of images allowed (default: None/unlimited)
-            **kwargs: Standard form field arguments
-        """
-        self.max_images = max_images
-        super().__init__(*args, **kwargs)
-
-    def to_python(self, value):
-        """Convert value to list of UUIDs."""
-        if not value:
-            return []
-
-        # Handle string input (comma-separated)
-        if isinstance(value, str):
-            value = [v.strip() for v in value.split(",") if v.strip()]
-
-        # Validate each UUID
-        uuids = []
-        for v in value:
-            try:
-                uuids.append(uuid.UUID(str(v)))
-            except (ValueError, AttributeError):
-                raise ValidationError(f"{v} is not a valid image ID (must be UUID)")
-
-        return uuids
-
-    def validate(self, value):
-        """Validate the list of image IDs."""
-        super().validate(value)
-
-        if self.max_images and len(value) > self.max_images:
-            raise ValidationError(
-                f"Too many images. Maximum allowed: {self.max_images}",
-                code="max_images",
-            )

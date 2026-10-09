@@ -4,9 +4,10 @@ Django model fields for Pixbin images.
 Provides custom model fields for storing Pixbin image IDs with helper methods.
 """
 
-from django.db import models
-from django.core.exceptions import ValidationError
 import uuid
+
+from django.core.exceptions import ValidationError
+from django.db import models
 
 
 class PixbinImageField(models.UUIDField):
@@ -32,7 +33,7 @@ class PixbinImageField(models.UUIDField):
         <img src="{% pixbin_transform product.image 'resize:300x300:fit' %}">
 
         # Or in Python
-        thumbnail_url = product.get_image_transform_url('resize:300x300:fit')
+        thumbnail_url = product.get_image_url('resize:300x300:fit')
     """
 
     description = "Pixbin image UUID"
@@ -65,36 +66,6 @@ class PixbinImageField(models.UUIDField):
         """Add helper methods to the model class."""
         super().contribute_to_class(cls, name, **kwargs)
 
-        # Add helper method to get transformation URL
-        def get_transform_url(instance, params, include_host=True):
-            """
-            Generate transformation URL for this image.
-
-            Args:
-                params: Transformation parameters string
-                include_host: Include full URL (default) or just path
-
-            Returns:
-                Transformation URL
-
-            Example:
-                >>> product.get_image_transform_url('resize:300x300:fit')
-                'https://pixbin.net/api/v1/image/abc123/resize:300x300:fit/uuid'
-            """
-            from .client import get_pixbin_client
-
-            image_id = getattr(instance, name)
-            if not image_id:
-                return None
-
-            client = get_pixbin_client()
-            return client.transform_url(str(image_id), params, include_host)
-
-        # Add method with field name
-        method_name = f"get_{name}_transform_url"
-        setattr(cls, method_name, get_transform_url)
-
-        # Also add generic helper
         def get_image_url(instance, params=None, include_host=True):
             """
             Get image URL (original or transformed).
@@ -127,5 +98,9 @@ class PixbinImageField(models.UUIDField):
                 base_url = client.base_url if include_host else ""
                 return f"{base_url}/api/v1/image/{image_id}"
 
-        image_url_method = f"get_{name}_url"
-        setattr(cls, image_url_method, get_image_url)
+        setattr(cls, f"get_{name}_url", get_image_url)
+
+    def formfield(self, **kwargs):
+        from .forms import PixbinImageField as PixbinFormField
+
+        return super().formfield(**{"form_class": PixbinFormField, **kwargs})

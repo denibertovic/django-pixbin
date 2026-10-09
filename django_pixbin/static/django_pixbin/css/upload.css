@@ -1,0 +1,185 @@
+/**
+ * Pixbin Upload Widget Styles
+ */
+
+.pixbin-upload-widget {
+  position: relative;
+  max-width: 400px;
+}
+
+/* Drop zone */
+.pixbin-dropzone {
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+  padding: 40px 20px;
+  text-align: center;
+  background-color: #fafafa;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.pixbin-dropzone:hover {
+  border-color: #999;
+  background-color: #f5f5f5;
+}
+
+.pixbin-dropzone.dragover {
+  border-color: #4a90d9;
+  background-color: #e8f4fc;
+}
+
+.pixbin-dropzone.uploading {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.pixbin-dropzone.has-image {
+  padding: 20px;
+}
+
+/* Drop zone icon */
+.pixbin-dropzone-icon {
+  font-size: 48px;
+  color: #999;
+  margin-bottom: 10px;
+}
+
+/* Drop zone text */
+.pixbin-dropzone-text {
+  color: #666;
+  font-size: 14px;
+  margin: 0;
+}
+
+.pixbin-dropzone-text-small {
+  color: #999;
+  font-size: 12px;
+  margin: 5px 0 0 0;
+}
+
+/* Hidden file input */
+.pixbin-file-input {
+  display: none;
+}
+
+/* Progress bar */
+.pixbin-progress {
+  margin-top: 15px;
+  display: none;
+}
+
+.pixbin-progress.active {
+  display: block;
+}
+
+.pixbin-progress-bar {
+  height: 8px;
+  background-color: #e0e0e0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.pixbin-progress-fill {
+  height: 100%;
+  background-color: #4a90d9;
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+.pixbin-progress-text {
+  font-size: 12px;
+  color: #666;
+  margin-top: 5px;
+  text-align: center;
+}
+
+/* Preview */
+.pixbin-preview {
+  margin-top: 15px;
+  display: none;
+}
+
+.pixbin-preview.active {
+  display: block;
+}
+
+.pixbin-preview-image {
+  max-width: 100%;
+  max-height: 300px;
+  border-radius: 4px;
+  border: 1px solid #ddd;
+}
+
+.pixbin-preview-info {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #666;
+}
+
+.pixbin-preview-id {
+  font-family: monospace;
+  background-color: #f5f5f5;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+/* Remove button */
+.pixbin-remove-btn {
+  margin-top: 10px;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #666;
+  background-color: #fff;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.pixbin-remove-btn:hover {
+  background-color: #f5f5f5;
+}
+
+/* Error state */
+.pixbin-error {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #fee;
+  border: 1px solid #fcc;
+  border-radius: 4px;
+  color: #c00;
+  font-size: 13px;
+  display: none;
+}
+
+.pixbin-error.active {
+  display: block;
+}
+
+/* Success state */
+.pixbin-success {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #efe;
+  border: 1px solid #cfc;
+  border-radius: 4px;
+  color: #060;
+  font-size: 13px;
+  display: none;
+}
+
+.pixbin-success.active {
+  display: block;
+}
+
+/* Configuration error */
+.pixbin-config-error {
+  padding: 15px;
+  background-color: #fff3cd;
+  border: 1px solid #ffc107;
+  border-radius: 4px;
+  color: #856404;
+  font-size: 13px;
+}
