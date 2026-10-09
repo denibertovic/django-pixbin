@@ -4,9 +4,9 @@ Django-configured Pixbin client.
 Provides a singleton PixbinClient configured from Django settings.
 """
 
-from django.conf import settings
 from functools import lru_cache
 
+from django.conf import settings
 from pixbin import PixbinClient
 
 
@@ -35,8 +35,7 @@ def get_pixbin_client():
     api_token = getattr(settings, "PIXBIN_API_TOKEN", None)
     if not api_token:
         raise ImproperlyConfigured(
-            "PIXBIN_API_TOKEN must be set in Django settings. "
-            "Get your token from https://pixbin.net/account/settings"
+            "PIXBIN_API_TOKEN must be set in Django settings. Get your token from https://pixbin.net/account/settings"
         )
 
     base_url = getattr(settings, "PIXBIN_BASE_URL", "https://pixbin.net")

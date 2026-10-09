@@ -53,9 +53,7 @@ class PixbinImageWidget(forms.TextInput):
         try:
             placeholder = "00000000-0000-0000-0000-000000000000"
             check_url = reverse("django_pixbin:check_image_exists", args=[placeholder])
-            context["widget"]["check_endpoint"] = check_url.replace(
-                placeholder, "__IMAGE_ID__"
-            )
+            context["widget"]["check_endpoint"] = check_url.replace(placeholder, "__IMAGE_ID__")
         except NoReverseMatch:
             context["widget"]["check_endpoint"] = None
 
@@ -64,9 +62,7 @@ class PixbinImageWidget(forms.TextInput):
                 client = get_pixbin_client()
             except ImproperlyConfigured:
                 return context
-            context["widget"]["preview_url"] = client.transform_url(
-                str(value), f"resize:{self.thumbnail_size}:fit"
-            )
+            context["widget"]["preview_url"] = client.transform_url(str(value), f"resize:{self.thumbnail_size}:fit")
 
         return context
 
@@ -180,12 +176,8 @@ class PixbinImageUploadWidget(forms.TextInput):
         context = super().get_context(name, value, attrs)
 
         try:
-            context["widget"]["presigned_url_endpoint"] = reverse(
-                self.presigned_url_name
-            )
-            context["widget"]["complete_upload_endpoint"] = reverse(
-                "django_pixbin:complete_upload"
-            )
+            context["widget"]["presigned_url_endpoint"] = reverse(self.presigned_url_name)
+            context["widget"]["complete_upload_endpoint"] = reverse("django_pixbin:complete_upload")
             context["widget"]["error"] = None
         except NoReverseMatch as e:
             context["widget"]["presigned_url_endpoint"] = None

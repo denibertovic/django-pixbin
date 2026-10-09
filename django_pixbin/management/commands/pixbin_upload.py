@@ -3,7 +3,12 @@ Management command to upload images to Pixbin via API.
 """
 
 import os
+
+import requests
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand, CommandError
+from pixbin import PixbinError
+
 from django_pixbin import get_pixbin_client
 
 
@@ -12,12 +17,8 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("files", nargs="+", type=str, help="Image files to upload")
-        parser.add_argument(
-            "--caption", type=str, help="Caption for the image(s)", default=""
-        )
-        parser.add_argument(
-            "--private", action="store_true", help="Mark image(s) as private"
-        )
+        parser.add_argument("--caption", type=str, help="Caption for the image(s)", default="")
+        parser.add_argument("--private", action="store_true", help="Mark image(s) as private")
         parser.add_argument(
             "--retention-hours",
             type=int,
@@ -32,15 +33,13 @@ class Command(BaseCommand):
         private = options["private"]
         retention_hours = options["retention_hours"]
 
-        self.stdout.write(
-            self.style.SUCCESS(f"Uploading {len(files)} file(s) to Pixbin...")
-        )
+        self.stdout.write(self.style.SUCCESS(f"Uploading {len(files)} file(s) to Pixbin..."))
         self.stdout.write("")
 
         try:
             client = get_pixbin_client()
-        except Exception as e:
-            raise CommandError(f"Failed to initialize Pixbin client: {e}")
+        except ImproperlyConfigured as e:
+            raise CommandError(f"Failed to initialize Pixbin client: {e}") from e
 
         uploaded = []
         failed = []
@@ -79,7 +78,7 @@ class Command(BaseCommand):
 
                 uploaded.append((filename, image_id))
 
-            except Exception as e:
+            except (PixbinError, requests.RequestException) as e:
                 self.stdout.write(self.style.ERROR(" ✗"))
                 self.stdout.write(f"  Error: {e}")
                 self.stdout.write("")

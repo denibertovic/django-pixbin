@@ -206,6 +206,5 @@ def pixbin_js(debug=False, poll_interval=2000, max_retries=30):
     js_url = static("django_pixbin/js/pixbin.js")
 
     return mark_safe(
-        f"<script>window.PIXBIN_CONFIG={json.dumps(config)}</script>\n"
-        f'<script src="{js_url}" defer></script>'
+        f'<script>window.PIXBIN_CONFIG={json.dumps(config)}</script>\n<script src="{js_url}" defer></script>'
     )

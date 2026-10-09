@@ -60,7 +60,7 @@ class PixbinImageField(models.UUIDField):
                     f"{value} is not a valid Pixbin image ID (must be UUID)",
                     code="invalid",
                     params={"value": value},
-                )
+                ) from None
 
     def contribute_to_class(self, cls, name, **kwargs):
         """Add helper methods to the model class."""

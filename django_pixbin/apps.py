@@ -11,8 +11,3 @@ class DjangoPixbinConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
     name = "django_pixbin"
     verbose_name = "Pixbin Image SDK"
-
-    def ready(self):
-        """App initialization."""
-        # Import here to avoid AppRegistryNotReady errors
-        pass

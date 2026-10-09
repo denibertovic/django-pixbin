@@ -2,8 +2,10 @@
 Management command to check Pixbin API connection and configuration.
 """
 
-from django.core.management.base import BaseCommand
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+from django.core.management.base import BaseCommand
+
 from django_pixbin import get_pixbin_client
 
 
@@ -27,11 +29,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS(f"✓ PIXBIN_BASE_URL: {base_url}"))
         except AttributeError:
             base_url = "https://pixbin.net"
-            self.stdout.write(
-                self.style.WARNING(
-                    f"⚠ PIXBIN_BASE_URL not set, using default: {base_url}"
-                )
-            )
+            self.stdout.write(self.style.WARNING(f"⚠ PIXBIN_BASE_URL not set, using default: {base_url}"))
 
         # Try to initialize client
         try:
@@ -39,7 +37,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("✓ Pixbin client initialized"))
             self.stdout.write(f"  Base URL: {client.base_url}")
             self.stdout.write(f"  API Token: {api_token[:8]}...")
-        except Exception as e:
+        except ImproperlyConfigured as e:
             self.stdout.write(self.style.ERROR(f"✗ Failed to initialize client: {e}"))
             return
 

@@ -170,9 +170,7 @@ def check_image_exists(request, image_id):
 
         thumbnail_size = request.GET.get("thumbnail_size")
         if thumbnail_size:
-            data["preview_url"] = client.transform_url(
-                str(image_id), f"resize:{thumbnail_size}:fit"
-            )
+            data["preview_url"] = client.transform_url(str(image_id), f"resize:{thumbnail_size}:fit")
 
         return JsonResponse(data)
 

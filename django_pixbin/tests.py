@@ -35,9 +35,7 @@ class SampleProduct(models.Model):
         app_label = "django_pixbin"
 
 
-@override_settings(
-    PIXBIN_API_TOKEN="test_token_12345", PIXBIN_BASE_URL="https://test.pixbin.net"
-)
+@override_settings(PIXBIN_API_TOKEN="test_token_12345", PIXBIN_BASE_URL="https://test.pixbin.net")
 class ClientTests(TestCase):
     """Tests for Pixbin client initialization."""
 
@@ -78,9 +76,7 @@ class ClientTests(TestCase):
         self.assertEqual(client.base_url, "https://pixbin.net")
 
 
-@override_settings(
-    PIXBIN_API_TOKEN="test_token", PIXBIN_BASE_URL="https://test.pixbin.net"
-)
+@override_settings(PIXBIN_API_TOKEN="test_token", PIXBIN_BASE_URL="https://test.pixbin.net")
 class TemplateTagTests(TestCase):
     """Tests for Pixbin template tags."""
 
@@ -94,26 +90,22 @@ class TemplateTagTests(TestCase):
     def test_pixbin_transform_tag(self, mock_get_client):
         """Test pixbin_transform template tag."""
         mock_get_client.return_value = self.mock_client
-        self.mock_client.transform_url.return_value = f"https://test.pixbin.net/api/v1/image/sig/resize:300x300:fit/{self.image_id}"
-
-        template = Template(
-            "{% load pixbin %}{% pixbin_transform image_id 'resize:300x300:fit' %}"
+        self.mock_client.transform_url.return_value = (
+            f"https://test.pixbin.net/api/v1/image/sig/resize:300x300:fit/{self.image_id}"
         )
+
+        template = Template("{% load pixbin %}{% pixbin_transform image_id 'resize:300x300:fit' %}")
         context = Context({"image_id": self.image_id})
         output = template.render(context)
 
-        self.mock_client.transform_url.assert_called_once_with(
-            self.image_id, "resize:300x300:fit"
-        )
+        self.mock_client.transform_url.assert_called_once_with(self.image_id, "resize:300x300:fit")
         self.assertIn("resize:300x300:fit", output)
 
     @patch("django_pixbin.templatetags.pixbin.get_pixbin_client")
     def test_pixbin_thumbnail_tag(self, mock_get_client):
         """Test pixbin_thumbnail template tag."""
         mock_get_client.return_value = self.mock_client
-        self.mock_client.transform_url.return_value = (
-            "https://test.pixbin.net/thumbnail"
-        )
+        self.mock_client.transform_url.return_value = "https://test.pixbin.net/thumbnail"
 
         template = Template("{% load pixbin %}{% pixbin_thumbnail image_id 300 300 %}")
         context = Context({"image_id": self.image_id})
@@ -134,9 +126,7 @@ class TemplateTagTests(TestCase):
 
         self.mock_client.transform_url.side_effect = mock_transform
 
-        template = Template(
-            "{% load pixbin %}{% pixbin_srcset image_id '300x300:fit@400w,600x600:fit@800w' %}"
-        )
+        template = Template("{% load pixbin %}{% pixbin_srcset image_id '300x300:fit@400w,600x600:fit@800w' %}")
         context = Context({"image_id": self.image_id})
         output = template.render(context)
 
@@ -148,13 +138,9 @@ class TemplateTagTests(TestCase):
     def test_pixbin_url_filter(self, mock_get_client):
         """Test pixbin_url template filter."""
         mock_get_client.return_value = self.mock_client
-        self.mock_client.transform_url.return_value = (
-            "https://test.pixbin.net/transformed"
-        )
+        self.mock_client.transform_url.return_value = "https://test.pixbin.net/transformed"
 
-        template = Template(
-            "{% load pixbin %}{{ image_id|pixbin_url:'resize:300x300:fit' }}"
-        )
+        template = Template("{% load pixbin %}{{ image_id|pixbin_url:'resize:300x300:fit' }}")
         context = Context({"image_id": self.image_id})
         output = template.render(context)
 
@@ -162,9 +148,7 @@ class TemplateTagTests(TestCase):
 
     def test_template_tags_with_empty_image_id(self):
         """Test that template tags handle empty image IDs gracefully."""
-        template = Template(
-            "{% load pixbin %}{% pixbin_transform image_id 'resize:300x300:fit' %}"
-        )
+        template = Template("{% load pixbin %}{% pixbin_transform image_id 'resize:300x300:fit' %}")
         context = Context({"image_id": None})
         output = template.render(context)
 
@@ -322,14 +306,10 @@ class ViewTests(TestCase):
         data = response.json()
         self.assertTrue(data["exists"])
         self.assertEqual(data["preview_url"], "https://test.pixbin.net/preview")
-        client.transform_url.assert_called_once_with(
-            str(self.image_id), "resize:200x200:fit"
-        )
+        client.transform_url.assert_called_once_with(str(self.image_id), "resize:200x200:fit")
 
 
-@override_settings(
-    PIXBIN_API_TOKEN="test_token", PIXBIN_BASE_URL="https://test.pixbin.net"
-)
+@override_settings(PIXBIN_API_TOKEN="test_token", PIXBIN_BASE_URL="https://test.pixbin.net")
 class ManagementCommandTests(TestCase):
     """Tests for management commands."""
 

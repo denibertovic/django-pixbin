@@ -25,8 +25,14 @@ Usage:
     <img src="{% pixbin_transform product.image 'resize:300x300:fit' %}" alt="{{ product.name }}">
 """
 
-from .fields import PixbinImageField
-from .client import get_pixbin_client
+from importlib.metadata import PackageNotFoundError, version
 
-__version__ = "0.1.0"
+from .client import get_pixbin_client
+from .fields import PixbinImageField
+
+try:
+    __version__ = version("django-pixbin")
+except PackageNotFoundError:
+    # Running from a source checkout that was not pip-installed.
+    __version__ = "0.0.0"
 __all__ = ["PixbinImageField", "get_pixbin_client"]

@@ -7,56 +7,46 @@
 }: {
   # https://devenv.sh/basics/
 
-  # https://devenv.sh/packages/
-  packages = [
-    pkgs.watchman
-    pkgs.openssl
-    pkgs.pkg-config
-  ];
+  # https://devenv.sh/languages/
+  languages.python.enable = true;
+  languages.python.version = "3.13";
+  languages.python.uv.enable = true;
+  # `uv sync` installs the runtime deps plus the dev dependency group, which
+  # pulls in the dev extra. Running `uv sync` by hand does the same.
+  languages.python.uv.sync.enable = true;
+  languages.python.venv.enable = true;
+  languages.python.venv.quiet = true;
 
   enterShell = ''
     echo "##############################################"
-    echo "Welcome to your development shell...";
+    echo "Welcome to the django-pixbin development shell"
+    echo "  make lint             ruff lint and format check"
+    echo "  make format           auto-fix and reformat"
+    echo "  make test             run the test suite"
+    echo "  make build            build sdist and wheel"
     echo "##############################################"
   '';
 
   # https://devenv.sh/tests/
+  # Same gates as the pr-checks workflow.
   enterTest = ''
+    ruff check .
+    ruff format --check .
+    pytest
   '';
 
   # we use .envrc to source that
   dotenv.disableHint = true;
 
-  # https://devenv.sh/services/
-
-  # https://devenv.sh/languages/
-  # languages.nix.enable = true;
-  languages.python.enable = true;
-  languages.python.version = "3.13";
-  languages.python.uv.enable = true;
-  languages.python.venv.enable = true;
-  languages.python.venv.quiet = true;
-
-  process.managers.process-compose = {
-    # Uncomment this if you DON'T need the Terminal UI and just
-    # want a log stream. Otherwise keep it commented and use
-    # "make logs" instead. Both aproaches are more usable for copy pasting
-    # logs than the TUI's Ctr+S approach ... especially if we disable json logging.
-    # tui.enable = false;
-    settings = {
-      log_configuration = {
-        fields_order = ["process" "level" "message"];
-        no_metadata = false;
-        no_color = true;
-        flush_each_line = true;
-        disable_json = true;
-      };
-    };
-  };
-
   git-hooks.hooks = {
-    ruff.enable = true;
-    ruff-format.enable = true;
+    ruff = {
+      enable = true;
+      entry = "ruff check --fix";
+    };
+    ruff-format = {
+      enable = true;
+      entry = "ruff format";
+    };
     prettier.enable = true;
     djlint = {
       enable = true;
@@ -67,6 +57,6 @@
       pass_filenames = false;
     };
   };
-  #
+
   # See full reference at https://devenv.sh/reference/options/
 }
