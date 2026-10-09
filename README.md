@@ -8,19 +8,17 @@ Django integration for the [Pixbin Image API](https://pixbin.net). Provides temp
 - 📦 **Model Fields** - Custom field for storing Pixbin image IDs
 - 📝 **Forms** - Form fields and widgets for image upload
 - 🔧 **Management Commands** - CLI tools for image management
-- 🔐 **Pro Features** - Full API access with authentication
-- ⚡ **Performance** - URL caching and optimized queries
 
 ## Installation
 
 ```bash
-uv add git+https://github.com/denibertovic/django-pixbin.git
+uv add django-pixbin
 ```
 
 Or with pip:
 
 ```bash
-pip install git+https://github.com/denibertovic/django-pixbin.git
+pip install django-pixbin
 ```
 
 ## Quick Start
