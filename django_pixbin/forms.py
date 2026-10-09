@@ -130,7 +130,7 @@ class PixbinImageField(forms.UUIDField):
         return value
 
 
-class PixbinImageUploadWidget(forms.FileInput):
+class PixbinImageUploadWidget(forms.TextInput):
     """
     Widget that handles file upload directly to Pixbin via presigned URLs.
 
@@ -141,8 +141,9 @@ class PixbinImageUploadWidget(forms.FileInput):
 
     The API token is never exposed to the frontend.
 
-    The widget posts the image UUID in a hidden input, so pair it with
-    PixbinImageField (or a CharField), not with forms.FileField.
+    The widget posts the image UUID in a hidden text input, so it extends
+    TextInput (plain POST data, no multipart form) and pairs with
+    PixbinImageField or a CharField, not with forms.FileField.
 
     Example:
         class ProductForm(forms.Form):
@@ -168,6 +169,11 @@ class PixbinImageUploadWidget(forms.FileInput):
         """
         self.presigned_url_name = presigned_url_name
         super().__init__(attrs)
+
+    def use_required_attribute(self, initial):
+        # The visible file input is cleared after upload, so a browser-side
+        # required check would block submitting the hidden UUID.
+        return False
 
     def get_context(self, name, value, attrs):
         """Add presigned URL endpoint to context."""

@@ -8,6 +8,7 @@ import uuid
 from io import StringIO
 from unittest.mock import Mock, patch
 
+from django import forms
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -20,7 +21,7 @@ from django.urls import reverse
 from .client import get_pixbin_client
 from .fields import PixbinImageField
 from .forms import PixbinImageField as PixbinFormField
-from .forms import PixbinImageWidget
+from .forms import PixbinImageUploadWidget, PixbinImageWidget
 
 
 # Sample model for field testing
@@ -250,6 +251,39 @@ class FormFieldTests(TestCase):
         html = PixbinFormField().widget.render("image", None)
 
         self.assertIn('data-check-endpoint="/pixbin/image/__IMAGE_ID__/exists/"', html)
+
+
+class UploadWidgetTests(TestCase):
+    """Tests for the direct upload widget."""
+
+    def test_reads_uuid_from_post_data(self):
+        """The UUID arrives as regular POST data, not as an uploaded file."""
+        image_id = str(uuid.uuid4())
+        widget = PixbinImageUploadWidget()
+
+        value = widget.value_from_datadict({"image": image_id}, {}, "image")
+
+        self.assertEqual(value, image_id)
+        self.assertFalse(widget.needs_multipart_form)
+
+    def test_form_with_upload_widget_validates(self):
+        class UploadForm(forms.Form):
+            image = PixbinFormField(widget=PixbinImageUploadWidget())
+
+        image_id = uuid.uuid4()
+        form = UploadForm({"image": str(image_id)})
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data["image"], image_id)
+
+    def test_file_input_has_no_required_attribute(self):
+        class UploadForm(forms.Form):
+            image = PixbinFormField(widget=PixbinImageUploadWidget())
+
+        html = str(UploadForm()["image"])
+
+        self.assertIn('type="file"', html)
+        self.assertNotIn("required", html)
 
 
 class ViewTests(TestCase):
